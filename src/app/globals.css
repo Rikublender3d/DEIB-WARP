@@ -244,6 +244,47 @@ body::before {
   animation: fadeIn 0.5s ease forwards;
 }
 
+/* Knowledge Graph Node Animation */
+@keyframes nodeAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nodePulse {
+  0%, 100% {
+    box-shadow: 0 4px 15px -3px rgba(13, 148, 136, 0.3);
+  }
+  50% {
+    box-shadow: 0 4px 25px -3px rgba(13, 148, 136, 0.5);
+  }
+}
+
+@keyframes edgeFlow {
+  0% {
+    stroke-dashoffset: 20;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-node-appear {
+  animation: nodeAppear 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.animate-node-pulse {
+  animation: nodePulse 2s ease-in-out infinite;
+}
+
 .animate-slide-up {
   animation: slideUp 0.5s ease forwards;
 }
@@ -408,4 +449,126 @@ body::before {
   opacity: 1;
   visibility: visible;
   bottom: calc(100% + 8px);
+}
+
+/* React Flow customization */
+.react-flow__node {
+  cursor: grab !important;
+}
+
+.react-flow__node:active {
+  cursor: grabbing !important;
+}
+
+.react-flow__edge-path {
+  stroke-dasharray: 5;
+  animation: edgeFlow 1s linear infinite;
+}
+
+.react-flow__controls {
+  box-shadow: var(--shadow-md) !important;
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border-primary) !important;
+  background: var(--bg-secondary) !important;
+}
+
+.react-flow__controls-button {
+  background: var(--bg-secondary) !important;
+  border-color: var(--border-primary) !important;
+  fill: var(--text-secondary) !important;
+}
+
+.react-flow__controls-button:hover {
+  background: var(--bg-tertiary) !important;
+}
+
+.react-flow__background {
+  background: transparent !important;
+}
+
+/* Syntax highlighting for code blocks (highlight.js) */
+.hljs {
+  background: transparent !important;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-title,
+.hljs-section,
+.hljs-doctag,
+.hljs-name,
+.hljs-strong {
+  color: #c678dd;
+  font-weight: normal;
+}
+
+.hljs-string,
+.hljs-title.class_,
+.hljs-title.function_,
+.hljs-attr,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+  color: #98c379;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag {
+  color: #d19a66;
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-deletion,
+.hljs-meta {
+  color: #5c6370;
+  font-style: italic;
+}
+
+.hljs-built_in,
+.hljs-type,
+.hljs-params {
+  color: #e5c07b;
+}
+
+.hljs-attr {
+  color: #61afef;
+}
+
+/* Markdown prose styling */
+.prose {
+  color: inherit;
+}
+
+.prose code {
+  color: inherit;
+}
+
+.prose pre {
+  margin: 0;
+}
+
+.prose blockquote {
+  border-left: 3px solid var(--accent-primary);
+  padding-left: 1rem;
+  margin: 0.5rem 0;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.prose hr {
+  border: none;
+  border-top: 1px solid var(--border-primary);
+  margin: 1rem 0;
+}
+
+.prose strong {
+  font-weight: 600;
+}
+
+.prose em {
+  font-style: italic;
 }
