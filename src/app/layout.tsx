@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Providers } from "@/components/providers";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DEI Analytics | 組織の多様性・公平性・包括性を可視化",
-  description: "HRデータをAIが分析し、DEI（Diversity, Equity, Inclusion）指標を可視化・定量分析するプラットフォーム",
+  title: "Bridge-Works | AIで人事業務をもっとシンプルに",
+  description: "採用・配置・育成・組織分析など、あらゆる人事業務を自然言語チャットだけで完結させるAIエージェント",
 };
 
 export default function RootLayout({
@@ -23,11 +24,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="ja" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
