@@ -51,7 +51,7 @@ interface Conversation {
 
 interface Artifact {
   id: string;
-  type: 'html' | 'file' | 'code_execution' | 'image';
+  type: 'html' | 'file' | 'code_execution' | 'image' | 'markdown';
   title: string;
   data: ToolResult['data'];
 }
@@ -158,6 +158,11 @@ const Icons = {
       <polyline points="15 18 9 12 15 6"/>
     </svg>
   ),
+  Menu: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  ),
   ChevronRight: () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="9 18 15 12 9 6"/>
@@ -204,6 +209,7 @@ export default function ChatPage() {
   // History modal
   const [historyOpen, setHistoryOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -321,9 +327,10 @@ export default function ChatPage() {
           data: result.data,
         });
       } else if (result.type === 'file' && result.data.filename) {
+        const isMarkdown = result.data.filename.endsWith('.md') || result.data.mimeType === 'text/markdown';
         newArtifacts.push({
           id,
-          type: 'file',
+          type: isMarkdown ? 'markdown' : 'file',
           title: result.data.filename,
           data: result.data,
         });
@@ -332,21 +339,18 @@ export default function ChatPage() {
         if (result.data.files && result.data.files.length > 0) {
           for (const file of result.data.files) {
             const fileId = `artifact-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-            if (file.mimeType.startsWith('image/')) {
-              newArtifacts.push({
-                id: fileId,
-                type: 'image',
-                title: file.filename,
-                data: { filename: file.filename, base64: file.base64, mimeType: file.mimeType },
-              });
-            } else {
-              newArtifacts.push({
-                id: fileId,
-                type: 'file',
-                title: file.filename,
-                data: { filename: file.filename, base64: file.base64, mimeType: file.mimeType },
-              });
+            const isMarkdown = file.filename.endsWith('.md') || file.mimeType === 'text/markdown';
+            const isImage = file.mimeType.startsWith('image/');
+            let content = '';
+            if (isMarkdown && file.base64) {
+              try { content = atob(file.base64); } catch { content = ''; }
             }
+            newArtifacts.push({
+              id: fileId,
+              type: isImage ? 'image' : isMarkdown ? 'markdown' : 'file',
+              title: file.filename,
+              data: { filename: file.filename, base64: file.base64, mimeType: file.mimeType, content },
+            });
           }
         }
         // Add execution result
@@ -610,6 +614,42 @@ export default function ChatPage() {
             </button>
           </div>
         );
+      case 'markdown':
+        return (
+          <div className="w-full h-full overflow-auto p-6" style={{ background: "var(--bg-primary)" }}>
+            <div className="max-w-none markdown-preview" style={{ color: "var(--text-primary)" }}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                rehypePlugins={[rehypeHighlight]}
+                components={{
+                  h1: ({ children }) => <h1 className="text-3xl font-bold mt-6 mb-4" style={{ color: "var(--text-primary)" }}>{children}</h1>,
+                  h2: ({ children }) => <h2 className="text-2xl font-bold mt-5 mb-3" style={{ color: "var(--text-primary)" }}>{children}</h2>,
+                  h3: ({ children }) => <h3 className="text-xl font-semibold mt-4 mb-2" style={{ color: "var(--text-primary)" }}>{children}</h3>,
+                  h4: ({ children }) => <h4 className="text-lg font-semibold mt-3 mb-2" style={{ color: "var(--text-primary)" }}>{children}</h4>,
+                  p: ({ children }) => <p className="text-base my-3 leading-relaxed">{children}</p>,
+                  ul: ({ children }) => <ul className="list-disc list-inside my-3 space-y-1">{children}</ul>,
+                  ol: ({ children }) => <ol className="list-decimal list-inside my-3 space-y-1">{children}</ol>,
+                  li: ({ children }) => <li className="text-base">{children}</li>,
+                  a: ({ href, children }) => <a href={href} className="text-[var(--accent-primary)] hover:underline">{children}</a>,
+                  blockquote: ({ children }) => <blockquote className="border-l-4 border-[var(--accent-primary)] pl-4 my-4 italic" style={{ color: "var(--text-secondary)" }}>{children}</blockquote>,
+                  code: ({ className, children }) => {
+                    const isInline = !className;
+                    return isInline
+                      ? <code className="px-1.5 py-0.5 rounded text-sm" style={{ background: "var(--bg-tertiary)" }}>{children}</code>
+                      : <code className={className}>{children}</code>;
+                  },
+                  pre: ({ children }) => <pre className="rounded-lg p-4 my-4 overflow-x-auto text-sm" style={{ background: "var(--bg-tertiary)" }}>{children}</pre>,
+                  table: ({ children }) => <table className="w-full my-4 border-collapse">{children}</table>,
+                  th: ({ children }) => <th className="border px-3 py-2 text-left font-semibold" style={{ borderColor: "var(--border-primary)", background: "var(--bg-tertiary)" }}>{children}</th>,
+                  td: ({ children }) => <td className="border px-3 py-2" style={{ borderColor: "var(--border-primary)" }}>{children}</td>,
+                  hr: () => <hr className="my-6" style={{ borderColor: "var(--border-primary)" }} />,
+                }}
+              >
+                {artifact.data.content || ''}
+              </ReactMarkdown>
+            </div>
+          </div>
+        );
       default:
         return null;
     }
@@ -617,35 +657,48 @@ export default function ChatPage() {
 
   return (
     <div className="h-screen flex overflow-hidden" style={{ background: "var(--bg-primary)" }}>
-      {/* Minimal Sidebar */}
-      <div className="w-16 flex flex-col items-center py-4 gap-2" style={{ background: "var(--bg-secondary)", borderRight: "1px solid var(--border-primary)" }}>
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-4 cursor-pointer transition-transform hover:scale-105" style={{ background: "var(--accent-gradient)" }}>
-          <span className="text-white font-bold text-lg">B</span>
+      {/* Sidebar - expands on hover */}
+      <div
+        className="group/sidebar fixed left-0 top-0 h-full z-50 w-16 hover:w-52 flex flex-col py-4 gap-2 transition-all duration-300"
+        style={{ background: "var(--bg-secondary)", borderRight: "1px solid var(--border-primary)" }}
+      >
+        <div className="flex items-center gap-3 px-3 mb-4 cursor-pointer">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform hover:scale-105" style={{ background: "var(--accent-gradient)" }}>
+            <span className="text-white font-bold text-lg">B</span>
+          </div>
+          <span className="text-sm font-semibold whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300" style={{ color: "var(--text-primary)" }}>Bridge-Works</span>
         </div>
-        <button onClick={handleNewConversation} className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-105" style={{ background: "var(--accent-gradient)", color: "white" }} title="新しいチャット">
-          <Icons.Plus />
+        <button onClick={handleNewConversation} className="flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all hover:scale-105" style={{ background: "var(--accent-gradient)", color: "white" }} title="新しいチャット">
+          <div className="w-6 h-6 flex items-center justify-center flex-shrink-0"><Icons.Plus /></div>
+          <span className="text-sm whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">新しいチャット</span>
         </button>
-        <button onClick={() => setHistoryOpen(true)} className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-105 hover:bg-[var(--bg-tertiary)]" style={{ color: "var(--text-secondary)" }} title="履歴">
-          <Icons.History />
+        <button onClick={() => setHistoryOpen(true)} className="flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all hover:bg-[var(--bg-tertiary)]" style={{ color: "var(--text-secondary)" }} title="履歴">
+          <div className="w-6 h-6 flex items-center justify-center flex-shrink-0"><Icons.History /></div>
+          <span className="text-sm whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">履歴</span>
         </button>
         <div className="flex-1" />
         {artifacts.length > 0 && (
           <button
             onClick={() => setShowArtifactPanel(!showArtifactPanel)}
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-105 ${showArtifactPanel ? 'bg-[var(--accent-gradient)]' : 'hover:bg-[var(--bg-tertiary)]'}`}
+            className={`flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all ${showArtifactPanel ? 'bg-[var(--accent-gradient)]' : 'hover:bg-[var(--bg-tertiary)]'}`}
             style={{ color: showArtifactPanel ? "white" : "var(--text-secondary)" }}
-            title="プレビューパネル"
+            title="プレビュー"
           >
-            <Icons.PanelRight />
+            <div className="w-6 h-6 flex items-center justify-center flex-shrink-0"><Icons.PanelRight /></div>
+            <span className="text-sm whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">プレビュー</span>
           </button>
         )}
-        <button onClick={toggleTheme} className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-105" style={{ background: "var(--bg-tertiary)", color: "var(--text-secondary)" }} title={isDark ? "ライトモード" : "ダークモード"}>
-          {isDark ? <Icons.Sun /> : <Icons.Moon />}
+        <button onClick={toggleTheme} className="flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all hover:bg-[var(--bg-tertiary)]" style={{ color: "var(--text-secondary)" }} title={isDark ? "ライトモード" : "ダークモード"}>
+          <div className="w-6 h-6 flex items-center justify-center flex-shrink-0">{isDark ? <Icons.Sun /> : <Icons.Moon />}</div>
+          <span className="text-sm whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">{isDark ? "ライトモード" : "ダークモード"}</span>
         </button>
-        <button onClick={() => signOut({ callbackUrl: '/login' })} className="w-10 h-10 rounded-xl flex items-center justify-center transition-all hover:scale-105 hover:bg-red-500/10 hover:text-red-500" style={{ color: "var(--text-secondary)" }} title="ログアウト">
-          <Icons.LogOut />
+        <button onClick={() => signOut({ callbackUrl: '/login' })} className="flex items-center gap-3 px-3 py-2 mx-2 rounded-xl transition-all hover:bg-red-500/10 hover:text-red-500" style={{ color: "var(--text-secondary)" }} title="ログアウト">
+          <div className="w-6 h-6 flex items-center justify-center flex-shrink-0"><Icons.LogOut /></div>
+          <span className="text-sm whitespace-nowrap opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-300">ログアウト</span>
         </button>
       </div>
+      {/* Spacer for fixed sidebar */}
+      <div className="w-16 flex-shrink-0" />
 
       {/* History Modal */}
       {historyOpen && (
@@ -689,9 +742,9 @@ export default function ChatPage() {
       )}
 
       {/* Main Content + Artifact Panel */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 h-full flex overflow-hidden">
         {/* Chat Area */}
-        <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${showArtifactPanel && artifacts.length > 0 ? 'w-1/2' : 'w-full'}`}>
+        <div className={`flex-1 h-full flex flex-col min-w-0 transition-all duration-300 ${showArtifactPanel && artifacts.length > 0 ? 'w-1/2' : 'w-full'}`}>
           {isWelcomeState ? (
             <div className="flex-1 flex flex-col items-center justify-center px-4">
               <div className="mb-8 text-center animate-fade-in">
@@ -791,6 +844,7 @@ export default function ChatPage() {
                                 {artifact.type === 'file' && <Icons.File />}
                                 {artifact.type === 'image' && <span>🖼️</span>}
                                 {artifact.type === 'code_execution' && <Icons.Code />}
+                                {artifact.type === 'markdown' && <span>📝</span>}
                                 <span className="truncate max-w-[150px]">{artifact.title}</span>
                                 <Icons.ChevronRight />
                               </button>
@@ -843,7 +897,7 @@ export default function ChatPage() {
 
         {/* Artifact Panel (Right Side) */}
         {showArtifactPanel && artifacts.length > 0 && (
-          <div className="w-1/2 flex flex-col" style={{ background: "var(--bg-secondary)", borderLeft: "1px solid var(--border-primary)" }}>
+          <div className="w-1/2 h-full flex flex-col" style={{ background: "var(--bg-secondary)", borderLeft: "1px solid var(--border-primary)" }}>
             {/* Artifact Panel Header */}
             <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--border-primary)" }}>
               <div className="flex items-center gap-2 min-w-0">
@@ -851,6 +905,7 @@ export default function ChatPage() {
                 {selectedArtifact?.type === 'file' && <Icons.File />}
                 {selectedArtifact?.type === 'image' && <span>🖼️</span>}
                 {selectedArtifact?.type === 'code_execution' && <Icons.Code />}
+                {selectedArtifact?.type === 'markdown' && <span>📝</span>}
                 <span className="font-medium text-sm truncate" style={{ color: "var(--text-primary)" }}>
                   {selectedArtifact?.title || 'プレビュー'}
                 </span>
@@ -898,6 +953,7 @@ export default function ChatPage() {
                     {artifact.type === 'file' && <Icons.File />}
                     {artifact.type === 'image' && <span>🖼️</span>}
                     {artifact.type === 'code_execution' && <Icons.Code />}
+                    {artifact.type === 'markdown' && <span>📝</span>}
                     <span className="truncate max-w-[100px]">{artifact.title}</span>
                   </button>
                 ))}
@@ -905,7 +961,7 @@ export default function ChatPage() {
             )}
 
             {/* Artifact Content */}
-            <div className="flex-1 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-hidden">
               {selectedArtifact && renderArtifactContent(selectedArtifact)}
             </div>
           </div>
